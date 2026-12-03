@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Change of Basis Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm lecture-hall clarity; minimal Oxford Blue with one coral accent
+   IDEA: two rulers laid over the same plane — the vector never moves, only the grid you read it with
+   PICTURE: a large live plane with the standard grid and the basis-B grid, draggable b1, b2, v
+   COLOUR and TYPE: white / Oxford Blue #002147, coral for the vector v; Manrope, JetBrains Mono for numbers
+   LAYOUT: plane left, readouts right; Rⁿ calculator + 3D view below; key ideas last; stacks under 900px */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#07152a);--ink:light-dark(#002147,#e4ebf5);--soft:light-dark(#5a6b85,#9fb0c8);
+  --line:light-dark(#e3e8ef,#16294a);--axis:light-dark(#9aa8bc,#4a6286);--tint:light-dark(#eef2f8,#0f2442);
+  --bgrid:light-dark(rgba(0,33,71,.30),rgba(150,185,235,.34));--acc:light-dark(#d64545,#ff7b7b);--accTint:light-dark(#fbe7e7,#3a1a22);
+  --fill:light-dark(rgba(214,69,69,.08),rgba(255,123,123,.10))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 8px;text-wrap:balance;font-weight:800;letter-spacing:-.01em}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px}
+h3{font-size:17px;margin:0 0 4px}
+.lede{color:var(--soft);max-width:70ch;margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:26px;margin-top:20px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{border-top:3px solid var(--ink)}
+.fig{position:relative;min-height:480px;touch-action:none}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.fig3{min-height:400px;cursor:grab}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--soft);padding-top:10px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.panel{display:flex;flex-direction:column;gap:18px}
+.lbl{font-size:13px;font-weight:700;color:var(--soft);margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:600 15px Manrope,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+button:hover{background:var(--tint)}button.pri:hover{background:var(--ink);opacity:.88}
+.small button{min-height:38px;font-size:14px;padding:0 11px;border-width:1px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label.ck{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink)}
+.eq{font:15px/1.6 'JetBrains Mono',monospace;background:var(--tint);border-radius:8px;padding:12px;overflow-x:auto}
+.eq .v{color:var(--acc);font-weight:600}
+.mats{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:center}
+.mrow{display:flex;align-items:center;gap:8px;font:14px 'JetBrains Mono',monospace;white-space:nowrap}
+.m{display:inline-block;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:5px;padding:2px 3px}
+.m table{border-collapse:collapse}.m td{padding:1px 6px;text-align:right;font:14px 'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.warn{color:var(--acc);font-weight:600;font-size:14px;margin:6px 0 0;min-height:1em}
+.note{font-size:14px;color:var(--soft);margin:6px 0 0}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;margin-top:20px}
+@media(max-width:900px){.calc{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table.in{border-collapse:collapse}
+table.in th{font:600 13px Manrope,sans-serif;color:var(--soft);padding:4px;text-align:center}
+table.in th.v{color:var(--acc)}
+table.in td{padding:3px}
+table.in input{width:68px;font:16px 'JetBrains Mono',monospace;padding:8px 6px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);text-align:right;min-height:40px}
+table.in td.vc input{border-color:var(--acc)}
+table.in td.sep{border-left:2px solid var(--line);padding-left:8px}
+.ideas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,40px);border-top:1px solid var(--line);padding-top:26px}
+@media(max-width:800px){.ideas{grid-template-columns:minmax(0,1fr)}}
+.ideas p{margin:0;color:var(--soft);max-width:60ch}.ideas p b{color:var(--ink)}
+code{font-family:'JetBrains Mono',monospace;font-size:.92em;overflow-wrap:anywhere}
+#probe{position:absolute;width:0;height:0;overflow:hidden}
+</style>
+</head>
+<body>
+<div id="probe" aria-hidden="true"><span id="p-ink" style="color:var(--ink)"></span><span id="p-soft" style="color:var(--soft)"></span><span id="p-line" style="color:var(--line)"></span><span id="p-axis" style="color:var(--axis)"></span><span id="p-bgrid" style="color:var(--bgrid)"></span><span id="p-acc" style="color:var(--acc)"></span><span id="p-fill" style="color:var(--fill)"></span><span id="p-bg" style="color:var(--bg)"></span></div>
+
+<header class="band" style="padding-bottom:0"><div class="wrap">
+  <h1>The vector stays put. Only the ruler changes.</h1>
+  <p class="lede">A basis is a choice of measuring sticks. Change the basis and the same arrow v gets new coordinates: <code>[v]<sub>B</sub> = P<sup>−1</sup> v</code>, where the columns of P are the new basis vectors. Drag <b>b₁</b>, <b>b₂</b> and <b>v</b> on the plane, then press <b>View in basis B</b> to see the plane the way B sees it.</p>
+</div></header>
+
+<main class="band"><div class="wrap grid">
+  <section class="stage" aria-label="Interactive plane">
+    <div class="fig" id="fig2"><canvas id="cv" role="img" aria-label="Plane showing the standard grid, the basis B grid, and vector v"></canvas></div>
+    <div class="legend">
+      <span><i style="background:var(--axis)"></i>standard grid, e₁ e₂</span>
+      <span><i style="background:var(--ink)"></i>basis B grid, b₁ b₂ (drag tips)</span>
+      <span><i style="background:var(--acc)"></i>vector v (drag tip)</span>
+      <span><i style="background:var(--acc);opacity:.5"></i>T(v) = Av, if a map is chosen</span>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="row">
+      <button class="pri" id="morph">View in basis B</button>
+      <label class="ck"><input type="checkbox" id="snap" checked> Snap to ¼</label>
+    </div>
+    <div>
+      <p class="lbl">Basis presets</p>
+      <div class="row small" id="presets">
+        <button data-p="std">Standard</button><button data-p="skew">Skewed</button><button data-p="rot">Rotated</button>
+        <button data-p="scale">Stretched</button><button data-p="near">Nearly dependent</button>
+      </div>
+    </div>
+    <div>
+      <p class="lbl">One vector, two descriptions</p>
+      <div class="eq" id="eq"></div>
+      <p class="warn" id="warn" role="status"></p>
+    </div>
+    <div>
+      <p class="lbl">Change-of-basis matrices</p>
+      <div class="mats" id="mats"></div>
+      <p class="note">P turns B-coordinates into standard ones; P<sup>−1</sup> goes the other way. |det P| is the area of the B parallelogram.</p>
+    </div>
+    <div>
+      <p class="lbl">A linear map in both bases</p>
+      <div class="row">
+        <select id="A" aria-label="Linear map">
+          <option value="none">No map</option><option value="sym" selected>Symmetric [2 1; 1 2]</option>
+          <option value="shear">Shear [1 1; 0 1]</option><option value="stretch">Stretch [3 0; 0 1]</option>
+          <option value="rot">Rotation 90°</option><option value="mix">General [1 2; 2 −2]</option>
+        </select>
+        <button id="eig">Use eigenbasis</button>
+      </div>
+      <div class="mats" id="amats" style="margin-top:10px"></div>
+      <p class="note" id="anote"></p>
+    </div>
+  </aside>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>The same idea in ℝⁿ</h2>
+  <p class="lede">Enter n basis vectors as the columns of P and a vector v. The coordinates come from solving <code>P c = v</code>, which has a unique solution exactly when det P ≠ 0, that is, when the columns really form a basis.</p>
+  <div class="calc">
+    <div>
+      <div class="row small" style="margin-bottom:12px">
+        <label class="lbl" for="n" style="margin:0">Dimension n</label>
+        <select id="n"><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+        <button id="rand">Random basis</button><button id="stdn">Standard basis</button>
+      </div>
+      <div class="scroll"><table class="in" id="tbl"></table></div>
+      <div class="eq" id="nout" style="margin-top:14px"></div>
+      <div class="mats" id="nmats" style="margin-top:12px"></div>
+    </div>
+    <div>
+      <div class="stage"><div class="fig fig3" id="fig3"><canvas id="cv3" role="img" aria-label="3D view of the basis vectors and v"></canvas></div></div>
+      <p class="note" id="n3note">Drag to orbit. v is reached by walking c₁ along b₁, then c₂ along b₂, then c₃ along b₃ (dashed path); the faint box is the parallelepiped the basis spans, with volume |det P|.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap ideas">
+  <div><h3>Coordinates are relative</h3><p>Writing <b>v = c₁b₁ + … + cₙbₙ</b> uses the basis as a set of measuring sticks. Stack the sticks as columns of P and the recipe reads <b>v = P[v]<sub>B</sub></b>. Reading coordinates in a new basis means undoing P: <b>[v]<sub>B</sub> = P<sup>−1</sup>v</b>.</p></div>
+  <div><h3>Maps look simpler in the right basis</h3><p>A linear map A has matrix <b>P<sup>−1</sup>AP</b> in basis B: convert to standard, apply A, convert back. If B is made of eigenvectors, this matrix is diagonal, so the map only stretches along each b<sub>i</sub>. Pick the symmetric map and press <b>Use eigenbasis</b>.</p></div>
+  <div><h3>Why ML cares</h3><p>PCA is a change of basis to the eigenvectors of a covariance matrix, so coordinates are uncorrelated and sorted by variance. Whitening, the SVD inside low-rank adapters, and the learned features of each network layer can all be read as choosing better coordinates for the same data.</p></div>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let C={};
+const readC=()=>{for(const k of ['ink','soft','line','axis','bgrid','acc','fill','bg'])C[k]=getComputedStyle($('#p-'+k)).color};
+const f=x=>{const r=Math.round(x*100)/100;const s=(Object.is(r,-0)?0:r).toString();return s.replace('-','−')};
+const mat=M=>`<span class="m"><table>${M.map(r=>`<tr>${r.map(x=>`<td>${f(x)}</td>`).join('')}</tr>`).join('')}</table></span>`;
+const col=v=>mat(v.map(x=>[x]));
+
+/* ---------- 2D state ---------- */
+const cv=$('#cv'),ctx=cv.getContext('2d');
+let b1={x:2,y:1},b2={x:-1,y:1.5},v={x:3,y:2.5},t=0,tTarget=0,A=null,W=0,H=0,S=40,cx=0,cy=0,dpr=1,raf=0,drag=null,tween=null;
+const MAPS={none:null,sym:[[2,1],[1,2]],shear:[[1,1],[0,1]],stretch:[[3,0],[0,1]],rot:[[0,-1],[1,0]],mix:[[1,2],[2,-2]]};
+const PRE={std:[{x:1,y:0},{x:0,y:1}],skew:[{x:2,y:1},{x:-1,y:1.5}],rot:[{x:1.5*Math.SQRT1_2,y:1.5*Math.SQRT1_2},{x:-1.5*Math.SQRT1_2,y:1.5*Math.SQRT1_2}],scale:[{x:2,y:0},{x:0,y:.5}],near:[{x:2,y:1},{x:2,y:1.3}]};
+const det2=()=>b1.x*b2.y-b2.x*b1.y;
+const ok=()=>Math.abs(det2())>1e-3;
+const P=()=>[[b1.x,b2.x],[b1.y,b2.y]];
+const inv=M=>{const d=M[0][0]*M[1][1]-M[0][1]*M[1][0];return[[M[1][1]/d,-M[0][1]/d],[-M[1][0]/d,M[0][0]/d]]};
+const mul=(X,Y)=>X.map((r,i)=>Y[0].map((_,j)=>r.reduce((s,_,k)=>s+X[i][k]*Y[k][j],0)));
+const ap=(M,p)=>({x:M[0][0]*p.x+M[0][1]*p.y,y:M[1][0]*p.x+M[1][1]*p.y});
+const sc=(k,p)=>({x:k*p.x,y:k*p.y}),add=(p,q)=>({x:p.x+q.x,y:p.y+q.y});
+const ease=x=>x<.5?2*x*x:1-(-2*x+2)**2/2;
+function Mt(){if(!ok())return[[1,0],[0,1]];const Q=inv(P()),e=ease(t);return[[1-e+e*Q[0][0],e*Q[0][1]],[e*Q[1][0],1-e+e*Q[1][1]]]}
+let M=[[1,0],[0,1]];
+const toS=p=>{const q=ap(M,p);return[cx+q.x*S,cy-q.y*S]};
+
+function line(p,q){const a=toS(p),b=toS(q);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])}
+function arrow(p,q,c,w,dash){const a=toS(p),b=toS(q),ang=Math.atan2(b[1]-a[1],b[0]-a[0]),len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  if(len<1)return;const hs=Math.min(12,len*.4);
+  ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();ctx.moveTo(a[0],a[1]);
+  ctx.lineTo(b[0]-Math.cos(ang)*hs*.7,b[1]-Math.sin(ang)*hs*.7);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-hs*Math.cos(ang-.4),b[1]-hs*Math.sin(ang-.4));ctx.lineTo(b[0]-hs*Math.cos(ang+.4),b[1]-hs*Math.sin(ang+.4));ctx.closePath();ctx.fill()}
+function label(p,txt,c,dx=8,dy=-8){const s=toS(p);ctx.font='700 15px Manrope,sans-serif';ctx.fillStyle=c;ctx.textAlign='left';
+  ctx.lineWidth=4;ctx.strokeStyle=C.bg;ctx.strokeText(txt,s[0]+dx,s[1]+dy);ctx.fillText(txt,s[0]+dx,s[1]+dy)}
+function handle(p,c){const s=toS(p);ctx.beginPath();ctx.arc(s[0],s[1],7,0,7);ctx.fillStyle=C.bg;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=c;ctx.stroke()}
+
+function draw2(){
+  raf=0;readC();M=Mt();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const R=16,O={x:0,y:0};
+  ctx.lineWidth=1;ctx.strokeStyle=C.line;ctx.beginPath();
+  for(let k=-R;k<=R;k++){line({x:k,y:-R},{x:k,y:R});line({x:-R,y:k},{x:R,y:k})}ctx.stroke();
+  ctx.strokeStyle=C.axis;ctx.lineWidth=1.5;ctx.beginPath();line({x:-R,y:0},{x:R,y:0});line({x:0,y:-R},{x:0,y:R});ctx.stroke();
+  if(ok()){ctx.strokeStyle=C.bgrid;ctx.lineWidth=1.2;ctx.beginPath();
+    for(let k=-R;k<=R;k++){line(add(sc(k,b1),sc(-R,b2)),add(sc(k,b1),sc(R,b2)));line(add(sc(k,b2),sc(-R,b1)),add(sc(k,b2),sc(R,b1)))}ctx.stroke()}
+  if(ok()){const c=ap(inv(P()),v),p1=sc(c.x,b1),p2=sc(c.y,b2);
+    const q=[O,p1,v,p2].map(toS);ctx.fillStyle=C.fill;ctx.beginPath();ctx.moveTo(...q[0]);q.slice(1).forEach(s=>ctx.lineTo(...s));ctx.closePath();ctx.fill();
+    arrow(O,p1,C.ink,2,[6,5]);arrow(p1,v,C.ink,2,[6,5]);
+    if(Math.abs(c.x)>.2)label(sc(.5,p1),`${f(c.x)}·b₁`,C.ink,6,16);
+    if(Math.abs(c.y)>.2)label(add(p1,sc(.5,p2)),`${f(c.y)}·b₂`,C.ink,8,4)}
+  arrow(O,{x:1,y:0},C.axis,2.5);arrow(O,{x:0,y:1},C.axis,2.5);label({x:1,y:0},'e₁',C.soft,4,18);label({x:0,y:1},'e₂',C.soft,-22,0);
+  if(A){const Av=ap(A,v);arrow(O,Av,C.acc,2.5,[3,4]);label(Av,'Av',C.acc)}
+  arrow(O,b1,C.ink,3.5);arrow(O,b2,C.ink,3.5);arrow(O,v,C.acc,3.5);
+  handle(b1,C.ink);handle(b2,C.ink);handle(v,C.acc);label(b1,'b₁',C.ink,10,-10);label(b2,'b₂',C.ink,10,-10);label(v,'v',C.acc,10,-10);
+  ctx.font='600 13px Manrope,sans-serif';ctx.fillStyle=C.soft;ctx.textAlign='left';
+  ctx.fillText(t>.5?'Seen from B: the B grid is square, the standard grid is skewed':'Standard view',12,22);
+}
+const req=()=>{if(!raf)raf=requestAnimationFrame(draw2)};
+
+function ui(){
+  const d=det2(),cE=[v.x,v.y];
+  $('#warn').textContent=ok()?(Math.abs(d)<.5?'b₁ and b₂ are almost parallel: small moves of v cause big swings in its B-coordinates.':''):'b₁ and b₂ are parallel, so they do not span the plane. This is not a basis, and P has no inverse.';
+  if(ok()){const c=ap(inv(P()),v);
+    $('#eq').innerHTML=`<span class="v">v</span> = ${f(v.x)}·e₁ + ${f(v.y)}·e₂<br><span class="v">v</span> = ${f(c.x)}·b₁ + ${f(c.y)}·b₂<br><br>[v]<sub>E</sub> = (${f(cE[0])}, ${f(cE[1])})<br>[v]<sub>B</sub> = (${f(c.x)}, ${f(c.y)})`;
+    $('#mats').innerHTML=`<span class="mrow">P = ${mat(P())}</span><span class="mrow">P⁻¹ = ${mat(inv(P()))}</span><span class="mrow">det P = ${f(d)}</span>`}
+  else{$('#eq').innerHTML=`<span class="v">v</span> = ${f(v.x)}·e₁ + ${f(v.y)}·e₂<br>[v]<sub>B</sub> is undefined`;$('#mats').innerHTML=`<span class="mrow">P = ${mat(P())}</span><span class="mrow">det P = 0</span>`}
+  if(A){let h=`<span class="mrow">[A]<sub>E</sub> = ${mat(A)}</span>`;
+    if(ok()){const AB=mul(mul(inv(P()),A),P());h+=`<span class="mrow">[A]<sub>B</sub> = P⁻¹AP = ${mat(AB)}</span>`;
+      const diag=Math.abs(AB[0][1])<.01&&Math.abs(AB[1][0])<.01;$('#anote').textContent=diag?'Diagonal in this basis: A just stretches b₁ and b₂ by the diagonal entries (its eigenvalues).':'Same map, different numbers. Try the eigenbasis to make it diagonal.'}
+    $('#amats').innerHTML=h}else{$('#amats').innerHTML='';$('#anote').textContent='Choose a map to compare its matrix in both bases.'}
+  $('#morph').textContent=tTarget?'Back to standard view':'View in basis B';$('#morph').disabled=!ok()&&!tTarget;
+  req();
+}
+
+function eig(A){const[a,b]=A[0],[c,d]=A[1],tr=a+d,dt=a*d-b*c,disc=tr*tr-4*dt;
+  if(disc<-1e-9)return{err:'This map has complex eigenvalues (it rotates), so no real basis makes it diagonal.'};
+  if(Math.abs(disc)<1e-9)return{err:(Math.abs(b)<1e-9&&Math.abs(c)<1e-9)?'A is a multiple of I: it is diagonal in every basis.':'Repeated eigenvalue with only one eigen-direction: A is not diagonalizable.'};
+  const s=Math.sqrt(disc);return{vec:[(tr+s)/2,(tr-s)/2].map(L=>{let x,y;
+    if(Math.abs(b)>1e-9){x=b;y=L-a}else if(Math.abs(c)>1e-9){x=L-d;y=c}else return Math.abs(L-a)<1e-9?{x:1.5,y:0}:{x:0,y:1.5};
+    const n=Math.hypot(x,y);return{x:1.5*x/n,y:1.5*y/n}})}}
+
+function setBasis(p,q){if(reduce){b1={...p};b2={...q};ui();return}
+  tween={f1:{...b1},f2:{...b2},t1:p,t2:q,s:performance.now()};requestAnimationFrame(tw)}
+function tw(now){if(!tween)return;const k=Math.min(1,(now-tween.s)/450),e=ease(k),L=(a,b)=>({x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*e});
+  b1=L(tween.f1,tween.t1);b2=L(tween.f2,tween.t2);ui();if(k<1)requestAnimationFrame(tw);else tween=null}
+
+let mStart=0,mFrom=0;
+function animT(now){const k=Math.min(1,(now-mStart)/750);t=mFrom+(tTarget-mFrom)*k;req();if(k<1)requestAnimationFrame(animT)}
+$('#morph').onclick=()=>{tTarget=tTarget?0:1;if(reduce){t=tTarget;ui();return}mFrom=t;mStart=performance.now();requestAnimationFrame(animT);ui()};
+$('#presets').onclick=e=>{const b=e.target.closest('button');if(b){const[p,q]=PRE[b.dataset.p];setBasis(p,q)}};
+$('#A').onchange=()=>{A=MAPS[$('#A').value];ui()};
+$('#eig').onclick=()=>{if(!A){$('#anote').textContent='Choose a map first.';return}const r=eig(A);
+  if(r.err){$('#anote').textContent=r.err;return}setBasis(r.vec[0],r.vec[1])};
+
+function ptr(e){const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}
+cv.addEventListener('pointerdown',e=>{const[x,y]=ptr(e);M=Mt();let best=null,bd=20;
+  for(const[k,p]of[['v',v],['b1',b1],['b2',b2]]){const s=toS(p),d=Math.hypot(s[0]-x,s[1]-y);if(d<bd){bd=d;best=k}}
+  if(best){drag=best;tween=null;cv.setPointerCapture(e.pointerId);e.preventDefault()}});
+cv.addEventListener('pointermove',e=>{const[x,y]=ptr(e);
+  if(!drag){M=Mt();const near=[v,b1,b2].some(p=>{const s=toS(p);return Math.hypot(s[0]-x,s[1]-y)<20});cv.style.cursor=near?'grab':'default';return}
+  const Mi=inv(Mt());let p=ap(Mi,{x:(x-cx)/S,y:(cy-y)/S});
+  if($('#snap').checked)p={x:Math.round(p.x*4)/4,y:Math.round(p.y*4)/4};
+  if(drag==='v')v=p;else if(drag==='b1')b1=p;else b2=p;ui()});
+const end=()=>{drag=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+
+function size2(){const r=cv.getBoundingClientRect();dpr=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;
+  S=Math.min(W,H)/13;cx=W/2;cy=H/2;req()}
+const ro2=new ResizeObserver(size2);ro2.observe($('#fig2'));
+
+/* ---------- R^n calculator ---------- */
+let n=3,PN=[[2,0,1],[1,1,0],[0,1,2]],VN=[3,2,4];
+function gauss(Mx){const m=Mx.length,a=Mx.map(r=>r.slice());let det=1;
+  for(let c=0;c<m;c++){let p=c;for(let r=c+1;r<m;r++)if(Math.abs(a[r][c])>Math.abs(a[p][c]))p=r;
+    if(Math.abs(a[p][c])<1e-10)return{det:0};if(p!==c){[a[p],a[c]]=[a[c],a[p]];det=-det}
+    det*=a[c][c];const pv=a[c][c];for(let j=0;j<a[c].length;j++)a[c][j]/=pv;
+    for(let r=0;r<m;r++)if(r!==c){const k=a[r][c];for(let j=0;j<a[r].length;j++)a[r][j]-=k*a[c][j]}}
+  return{det,a}}
+function buildTable(){let h='<tr>'+Array.from({length:n},(_,j)=>`<th>b${'₁₂₃₄₅'[j]}</th>`).join('')+'<th class="v">v</th></tr>';
+  for(let i=0;i<n;i++)h+='<tr>'+Array.from({length:n},(_,j)=>`<td><input type="number" step="any" data-i="${i}" data-j="${j}" value="${PN[i][j]}" aria-label="b${j+1} entry ${i+1}"></td>`).join('')+`<td class="vc sep"><input type="number" step="any" data-i="${i}" data-j="v" value="${VN[i]}" aria-label="v entry ${i+1}"></td></tr>`;
+  $('#tbl').innerHTML=h;compute()}
+$('#tbl').addEventListener('input',e=>{const el=e.target,i=+el.dataset.i,val=parseFloat(el.value);const x=isNaN(val)?0:val;
+  if(el.dataset.j==='v')VN[i]=x;else PN[i][+el.dataset.j]=x;compute()});
+function compute(){
+  const aug=PN.map((r,i)=>[...r,VN[i],...Array.from({length:n},(_,j)=>+(i===j))]);const g=gauss(aug);
+  if(!g.det||Math.abs(g.det)<1e-9){$('#nout').innerHTML=`det P = 0, so the columns are linearly dependent. They span a lower-dimensional subspace, and [v]<sub>B</sub> is not defined.`;$('#nmats').innerHTML=`<span class="mrow">P = ${mat(PN)}</span>`;draw3(null);return}
+  const c=g.a.map(r=>r[n]),Pi=g.a.map(r=>r.slice(n+1)),chk=PN.map(r=>r.reduce((s,x,j)=>s+x*c[j],0));
+  const good=chk.every((x,i)=>Math.abs(x-VN[i])<1e-6);
+  $('#nout').innerHTML=`[v]<sub>B</sub> = P⁻¹v = (${c.map(f).join(', ')})<br><span class="v">v</span> = ${c.map((x,j)=>`${f(x)}·b${'₁₂₃₄₅'[j]}`).join(' + ')}<br>det P = ${f(g.det)} · check P[v]<sub>B</sub> = v ${good?'✓':'✗'}`;
+  $('#nmats').innerHTML=`<span class="mrow">P = ${mat(PN)}</span><span class="mrow">P⁻¹ = ${mat(Pi)}</span><span class="mrow">[v]<sub>B</sub> = ${col(c)}</span>`;
+  draw3(c)}
+function resize(k){const P2=Array.from({length:k},(_,i)=>Array.from({length:k},(_,j)=>PN[i]?.[j]??+(i===j)));PN=P2;VN=Array.from({length:k},(_,i)=>VN[i]??1);n=k;buildTable()}
+$('#n').onchange=()=>resize(+$('#n').value);
+$('#rand').onclick=()=>{do{PN=PN.map(r=>r.map(()=>Math.round(Math.random()*8-3)));}while(Math.abs(gauss(PN.map(r=>r.slice())).det||0)<.5);buildTable()};
+$('#stdn').onclick=()=>{PN=PN.map((r,i)=>r.map((_,j)=>+(i===j)));buildTable()};
+
+/* ---------- 3D view ---------- */
+const cv3=$('#cv3'),c3=cv3.getContext('2d');let yaw=-.7,pitch=.42,W3=0,H3=0,lastC=null,orb=null;
+function draw3(c){lastC=c;readC();const d=devicePixelRatio||1;c3.setTransform(d,0,0,d,0,0);c3.clearRect(0,0,W3,H3);
+  c3.font='600 15px Manrope,sans-serif';c3.textAlign='center';
+  if(n!==3){c3.fillStyle=C.soft;c3.fillText(n===2?'For n = 2, use the plane above.':`n = ${n}: no picture, but the algebra is identical.`,W3/2,H3/2);$('#n3note').style.opacity=.5;return}
+  $('#n3note').style.opacity=1;
+  const B=[0,1,2].map(j=>PN.map(r=>r[j])),V=VN,all=[...B,V];
+  const mx=Math.max(1.5,...all.map(p=>Math.hypot(...p)),...(c?[Math.hypot(...B[0].map((x,i)=>x+B[1][i]+B[2][i]))]:[]));
+  const s=Math.min(W3,H3)*.36/mx,cy_=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const pr=p=>{const x1=p[0]*cy_-p[1]*sy,y1=p[0]*sy+p[1]*cy_;return[W3/2+x1*s,H3/2+40-(p[2]*cp-y1*sp)*s]};
+  const seg=(p,q,col,w,dash)=>{const a=pr(p),b=pr(q);c3.strokeStyle=col;c3.lineWidth=w;c3.setLineDash(dash||[]);c3.beginPath();c3.moveTo(...a);c3.lineTo(...b);c3.stroke();c3.setLineDash([])};
+  const arr=(q,col,w,txt,p=[0,0,0])=>{seg(p,q,col,w);const b=pr(q),a=pr(p),an=Math.atan2(b[1]-a[1],b[0]-a[0]);c3.fillStyle=col;c3.beginPath();c3.moveTo(...b);
+    c3.lineTo(b[0]-11*Math.cos(an-.4),b[1]-11*Math.sin(an-.4));c3.lineTo(b[0]-11*Math.cos(an+.4),b[1]-11*Math.sin(an+.4));c3.fill();
+    if(txt){c3.lineWidth=4;c3.strokeStyle=C.bg;c3.strokeText(txt,b[0]+12,b[1]-8);c3.fillText(txt,b[0]+12,b[1]-8)}};
+  const g=mx*1.1;c3.strokeStyle=C.line;c3.lineWidth=1;
+  for(let k=-Math.ceil(g);k<=Math.ceil(g);k++){seg([k,-g,0],[k,g,0],C.line,1);seg([-g,k,0],[g,k,0],C.line,1)}
+  [[1,0,0,'x'],[0,1,0,'y'],[0,0,1,'z']].forEach(a=>{seg(a.slice(0,3).map(x=>-x*g),a.slice(0,3).map(x=>x*g),C.axis,1.2);const q=pr(a.slice(0,3).map(x=>x*g));c3.fillStyle=C.soft;c3.fillText(a[3],q[0]+10,q[1])});
+  const A3=(p,q)=>p.map((x,i)=>x+q[i]),Z=[0,0,0];
+  const cor=[Z,B[0],B[1],B[2],A3(B[0],B[1]),A3(B[0],B[2]),A3(B[1],B[2]),A3(A3(B[0],B[1]),B[2])];
+  [[0,1],[0,2],[0,3],[1,4],[1,5],[2,4],[2,6],[3,5],[3,6],[4,7],[5,7],[6,7]].forEach(([i,j])=>seg(cor[i],cor[j],C.bgrid,1));
+  if(c){const p1=B[0].map(x=>x*c[0]),p2=A3(p1,B[1].map(x=>x*c[1]));seg(Z,p1,C.ink,2,[6,5]);seg(p1,p2,C.ink,2,[6,5]);seg(p2,V,C.ink,2,[6,5])}
+  B.forEach((b,j)=>arr(b,C.ink,3,'b'+'₁₂₃'[j]));arr(V,C.acc,3.5,'v')}
+function size3(){const r=cv3.getBoundingClientRect(),d=devicePixelRatio||1;W3=r.width;H3=r.height;cv3.width=W3*d;cv3.height=H3*d;draw3(lastC)}
+const ro3=new ResizeObserver(size3);ro3.observe($('#fig3'));
+cv3.addEventListener('pointerdown',e=>{orb=[e.clientX,e.clientY];cv3.setPointerCapture(e.pointerId);cv3.style.cursor='grabbing'});
+cv3.addEventListener('pointermove',e=>{if(!orb)return;yaw+=(e.clientX-orb[0])*.01;pitch=Math.max(-1.4,Math.min(1.4,pitch+(e.clientY-orb[1])*.01));orb=[e.clientX,e.clientY];draw3(lastC)});
+const end3=()=>{orb=null;cv3.style.cursor='grab'};cv3.addEventListener('pointerup',end3);cv3.addEventListener('pointercancel',end3);
+
+new MutationObserver(()=>{req();draw3(lastC)}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{req();draw3(lastC)});
+
+A=MAPS.sym;ui();buildTable();
+}
+</script>
+</body>
+</html>
